@@ -2,7 +2,13 @@
 
 **Pretend to sleep on Christmas Eve until Santa drops the big gift.**
 
+[Play Live (Mobile & Desktop)](https://fakeasleep.netlify.app) · [Watch 54s Demo Video](https://youtu.be/YwP-Xb6X6WE) · [DEV.to Submission](https://dev.to/kittenlabs/fakeasleep-pretend-to-sleep-on-christmas-eve-until-santa-drops-the-big-gift-he4)
+
 Built for the **DEV.to Presage SmartSpectra SDK Challenge: Round Two** (`#presagechallenge`) by **Yefan Tao** (`@kittenlabs`).
+
+| Live `@smartspectra/node-sdk` Gameplay | Victory Unwrap & Gift Shelf |
+| :---: | :---: |
+| ![FakeAsleep live SmartSpectra gameplay](docs/screenshot-gameplay.jpg) | ![FakeAsleep victory unwrap celebration](docs/screenshot-victory.jpg) |
 
 Everybody remembers pretending to sleep on Christmas Eve: peeking when Santa looks away, snapping your eyes shut the instant bells ring, holding back giggles, and breathing way too slowly on purpose so he leaves the big box under the tree. **FakeAsleep** turns that exact childhood moment into a contactless human-sensing stealth game powered by **`@smartspectra/node-sdk`**, wrapped in a rich animated Christmas Eve diorama with a procedural public-domain Christmas medley (*Jingle Bells*, *We Wish You a Merry Christmas*, and *Silent Night*), a 7-item collectible **Gift Shelf**, and a **Global Holiday Leaderboard**.
 
