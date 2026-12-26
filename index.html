@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0b1628" />
+    <meta
+      name="description"
+      content="FakeAsleep: Pretend to sleep on Christmas Eve until Santa drops the big gift. Powered by Presage SmartSpectra SDK."
+    />
+    <title>FakeAsleep | Christmas Eve Stealth Game</title>
+  </head>
+  <body>
+    <div id="app">
+      <!-- Top compact bar -->
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span class="brand-name">FakeAsleep</span>
+          <span class="mode-badge" id="modeBadge">Web Preview</span>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="pill-btn" id="cameraBtn" title="Enable Live Camera">
+            <span class="cam-led" id="camLed"></span>
+            <span id="cameraBtnLabel">Camera: OFF</span>
+          </button>
+          <button type="button" class="pill-btn" id="micBtn" title="Toggle Microphone Giggle Detector">
+            <span class="cam-led" id="micLed"></span>
+            <span id="micBtnLabel">Mic: OFF</span>
+          </button>
+          <button type="button" class="icon-btn" id="muteBtn" aria-label="Toggle Sound">
+            <span id="muteIcon">BGM On</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Responsive main stage -->
+      <main class="stage-grid">
+        <!-- Storybook canvas area -->
+        <section class="canvas-wrap" aria-label="Christmas Eve game scene">
+          <canvas id="gameCanvas"></canvas>
+
+          <!-- Mobile compact telemetry ribbon overlaid below status pill -->
+          <div class="mobile-hud" id="mobileHud">
+            <div class="mini-pill" id="mEyesPill">Eyes: <strong>OPEN</strong></div>
+            <div class="mini-pill" id="mBreathPill">Calm: <strong>0%</strong></div>
+            <div class="mini-pill" id="mPulsePill">Score: <strong>0</strong></div>
+            <div class="mini-pill" id="mTrustPill">Gift: <strong>Socks</strong></div>
+          </div>
+
+          <!-- Title overlay (IDLE) -->
+          <div class="overlay-card" id="titleOverlay">
+            <p class="eyebrow">Christmas Eve Stealth Toy</p>
+            <h1>FakeAsleep</h1>
+            <p class="lead">
+              Open your eyes to peek while Santa's back is turned, snap them shut when
+              sleigh bells ring, and fake slow deep breaths when he checks on you.
+            </p>
+            <div class="cta-row">
+              <button type="button" class="primary-btn" id="playCameraBtn">Play With Camera</button>
+              <button type="button" class="ghost-btn" id="playBtn">Touch Play</button>
+              <button type="button" class="ghost-btn" id="replayBtn">Sample Signals</button>
+              <button type="button" class="ghost-btn" id="openShelfBtn">Gift Shelf</button>
+              <button type="button" class="ghost-btn" id="openLeaderboardBtn">Leaderboard</button>
+            </div>
+            <p class="micro-note" id="idleModeHint">
+              Includes Christmas songs BGM and hidden on-device camera play. Tap Play With Camera or Touch Play to start.
+            </p>
+          </div>
+
+          <!-- End-of-round overlay (DROPPED_GIFT / CAUGHT) -->
+          <div class="overlay-card hidden" id="endOverlay">
+            <p class="eyebrow" id="endEyebrow">Round Complete</p>
+            <h2 id="endTitle">Santa dropped your gift!</h2>
+            <p class="cheer-banner hidden" id="endCheerBanner"></p>
+            <div class="gift-reveal" id="giftRevealBox">
+              <!-- Wrapped wiggle button shown first on win -->
+              <button type="button" class="unwrap-btn hidden" id="unwrapGiftBtn">
+                <span class="unwrap-box-icon" aria-hidden="true">🎁</span>
+                <span class="unwrap-label">Tap to Unwrap Your Gift!</span>
+              </button>
+              <!-- Revealed collectible gift SVG + Santa note -->
+              <div id="revealedGiftCard">
+                <span class="new-unlock-pill hidden" id="newUnlockPill">NEW ON SHELF!</span>
+                <span class="gift-tier-tag" id="endGiftTag">Tier 3</span>
+                <div class="gift-svg-slot" id="endGiftSvg"></div>
+                <strong id="endGiftName">Giant Golden Mystery Box</strong>
+                <p class="gift-tag-note" id="endGiftTagLine"></p>
+                <p id="endGiftDesc">Oscar-worthy fake sleep. Jackpot under the tree!</p>
+                <button type="button" class="shelf-badge shelf-badge-btn" id="endShelfBadge" title="View Gift Shelf">Shelf: 1 / 7 Collected</button>
+              </div>
+            </div>
+            <div class="end-score-banner">
+              <span class="stat-label">Final Score</span>
+              <strong id="endScore">0</strong>
+            </div>
+            <div class="end-stats">
+              <div><span class="stat-label">Peek Bonus</span><strong id="endPeek">0%</strong></div>
+              <div><span class="stat-label">Sleep Trust</span><strong id="endTrust">0%</strong></div>
+              <div><span class="stat-label">Best Gift</span><strong id="endBest">Socks</strong></div>
+            </div>
+            <div class="post-score-row">
+              <input
+                type="text"
+                id="playerNameInput"
+                class="text-input post-score-input"
+                maxlength="16"
+                placeholder="Nickname for board"
+                autocomplete="off"
+              />
+              <button type="button" class="primary-btn post-score-btn" id="postScoreBtn">Post Score</button>
+            </div>
+            <p class="post-score-status hidden" id="postScoreStatus"></p>
+            <div class="cta-row">
+              <button type="button" class="primary-btn" id="playAgainBtn">Play Again</button>
+              <button type="button" class="ghost-btn" id="endBoardBtn">Leaderboard</button>
+              <button type="button" class="ghost-btn" id="backTitleBtn">Menu</button>
+            </div>
+          </div>
+
+          <!-- Foreground celebration particle overlay -->
+          <div class="celebration-layer" id="celebrationLayer" aria-hidden="true"></div>
+        </section>
+
+        <!-- Desktop Live Signal Strip -->
+        <aside class="signal-panel" aria-label="Live signal telemetry and meters">
+          <div class="panel-section">
+            <div class="section-head">
+              <span>Delivery Progress</span>
+              <strong id="progressPct">0%</strong>
+            </div>
+            <div class="bar-track"><div class="bar-fill gold" id="progressBar"></div></div>
+
+            <div class="section-head">
+              <span>Peek Bonus (Unpacking)</span>
+              <strong id="peekPct">0%</strong>
+            </div>
+            <div class="bar-track"><div class="bar-fill sky" id="peekBar"></div></div>
+
+            <div class="section-head">
+              <span>Sleep Trust (Checking)</span>
+              <strong id="trustPct">0%</strong>
+            </div>
+            <div class="bar-track"><div class="bar-fill mint" id="trustBar"></div></div>
+
+            <div class="section-head">
+              <span>Santa Suspicion</span>
+              <strong id="suspicionPct">0%</strong>
+            </div>
+            <div class="bar-track"><div class="bar-fill coral" id="suspicionBar"></div></div>
+          </div>
+
+          <div class="panel-section gift-card-mini">
+            <div class="section-head">
+              <span class="stat-label">Current Gift Under Tree</span>
+              <strong class="score-inline" id="currentScoreInline">0 pts</strong>
+            </div>
+            <strong id="currentGiftName">Cozy Knit Socks</strong>
+            <div class="tier-dots" id="tierDots" aria-label="Gift tier progress">
+              <span class="tier-dot active"></span>
+              <span class="tier-dot"></span>
+              <span class="tier-dot"></span>
+            </div>
+          </div>
+
+          <div class="panel-section signals-grid">
+            <div class="sig-box">
+              <span class="sig-label">Eyes</span>
+              <strong class="sig-val" id="sigEyes">OPEN</strong>
+            </div>
+            <div class="sig-box">
+              <span class="sig-label">Talking / Giggle</span>
+              <strong class="sig-val" id="sigTalk">QUIET</strong>
+              <div class="mic-meter" aria-hidden="true"><div class="mic-meter-fill" id="micLevelBar"></div></div>
+            </div>
+            <div class="sig-box">
+              <span class="sig-label">Pulse (ambience)</span>
+              <strong class="sig-val" id="sigPulse">-- bpm</strong>
+            </div>
+            <div class="sig-box">
+              <span class="sig-label">Breath Calm</span>
+              <strong class="sig-val" id="sigBreath">0%</strong>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <div class="section-head">
+              <span>Breathing Waveform</span>
+              <span class="quality-pill" id="qualityPill">Ready</span>
+            </div>
+            <canvas id="waveCanvas" width="320" height="60"></canvas>
+            <p class="quality-hint" id="qualityHint">Hold Space / button to shut eyes. Hold &amp; release B slowly to fake deep sleep breaths.</p>
+          </div>
+
+          <div class="panel-section desktop-controls-note">
+            <div class="key-hint"><kbd>Space</kbd> Hold to shut eyes</div>
+            <div class="key-hint"><kbd>B</kbd> or <kbd>Shift</kbd> Slow inhale / release exhale</div>
+            <div class="key-hint"><kbd>M</kbd> Mute Christmas BGM &amp; SFX</div>
+          </div>
+
+          <p class="disclaimer">
+            Holiday game and interactive experience only. Not a medical, diagnostic, or clinical device.
+          </p>
+        </aside>
+      </main>
+
+      <!-- Bottom ergonomic touch controls (swaps to compact tip in hands-free camera mode) -->
+      <footer class="touch-controls" id="touchControls">
+        <button type="button" class="touch-pad eyes-pad" id="eyesPad">
+          <span class="pad-title">HOLD: SHUT EYES</span>
+          <span class="pad-sub" id="eyesPadSub">Release to peek</span>
+        </button>
+        <button type="button" class="touch-pad breath-pad" id="breathPad">
+          <span class="breath-ring" id="breathRing" aria-hidden="true"></span>
+          <span class="pad-title">FAKE BREATH</span>
+          <span class="pad-sub" id="breathPadSub">Hold inhale / release exhale</span>
+        </button>
+        <div class="hands-free-tip hidden" id="handsFreeTip">
+          Hands-free active: open eyes to peek, shut eyes and breathe slowly when bells ring
+        </div>
+      </footer>
+
+      <!-- Visually offscreen video keeps iOS Safari decoding camera frames with zero face preview shown -->
+      <video id="cameraCaptureVideo" class="offscreen-capture" playsinline muted autoplay></video>
+    </div>
+
+    <!-- Explicit Camera Consent & Data Handling Modal -->
+    <div class="modal-backdrop hidden" id="consentModal" role="dialog" aria-modal="true" aria-labelledby="consentTitle">
+      <div class="modal-card">
+        <p class="eyebrow">Privacy &amp; Camera Consent</p>
+        <h2 id="consentTitle">Turn On Live Camera Sensing?</h2>
+        <p class="modal-copy">
+          The camera starts <strong>OFF</strong>. Nothing is activated until you confirm below.
+          Your camera feed stays <strong>hidden</strong> (never displayed on screen, never recorded, never saved to disk,
+          and never uploaded). Tap <strong>Camera: LIVE</strong> anytime to stop immediately.
+        </p>
+        <ul class="consent-list">
+          <li><strong>Desktop Electron app (primary):</strong> uses <code>@smartspectra/node-sdk</code> with <code>enableTelemetry: false</code> for eye closure, talking, chest breathing trace, and pulse rate ambience.</li>
+          <li><strong>Browser Camera Preview (web):</strong> runs on-device MediaPipe FaceLandmarker + chest motion so phones and laptops can test hands-free right away (distinct from Presage SDK).</li>
+          <li><strong>Non-medical notice:</strong> FakeAsleep is purely a holiday game, never for medical diagnosis or health decisions.</li>
+          <li><strong>Optional microphone:</strong> tapping <strong>Mic: OFF</strong> turns on an on-device Web Audio volume check to catch giggles. Audio is never recorded or uploaded.</li>
+        </ul>
+
+        <!-- Electron-only controls -->
+        <div id="electronConsentOptions" class="hidden">
+          <label class="field-label" for="apiKeyInput">
+            SmartSpectra API Key <span id="envKeyStatus">(or load from local .env)</span>
+          </label>
+          <input
+            type="password"
+            id="apiKeyInput"
+            class="text-input"
+            placeholder="Paste key for this session only (never saved)"
+            autocomplete="off"
+          />
+          <div class="cta-row modal-ctas">
+            <button type="button" class="primary-btn" id="startLanCamBtn">Use Phone via Wi-Fi QR (Recommended)</button>
+            <button type="button" class="ghost-btn" id="startLocalCamBtn">Use Desktop Webcam</button>
+          </div>
+        </div>
+
+        <!-- Web Browser Camera options -->
+        <div id="webConsentOptions">
+          <p class="web-notice" id="browserCamNotice">
+            Ready to try live hands-free play right now on your phone or laptop camera?
+          </p>
+          <div id="noCameraQrCard" class="no-cam-card hidden">
+            <div class="qr-box qr-small">
+              <img id="phonePlayQrImg" alt="Scan to open FakeAsleep on your phone camera" />
+            </div>
+            <p class="micro-note">
+              No webcam found on this PC. Scan this QR code with your phone to play with your phone camera right now at <strong>fakeasleep.netlify.app</strong>, or play here with Touch Play.
+            </p>
+          </div>
+          <div class="cta-row modal-ctas">
+            <button type="button" class="primary-btn" id="startBrowserCamBtn">Allow Camera (On-Device)</button>
+            <button type="button" class="ghost-btn" id="useReplayBtn">Sample Replay</button>
+            <button type="button" class="ghost-btn" id="stayManualBtn">Touch Play</button>
+          </div>
+        </div>
+
+        <button type="button" class="close-link" id="closeConsentBtn">Cancel</button>
+      </div>
+    </div>
+
+    <!-- LAN Phone Camera QR Modal (Electron) -->
+    <div class="modal-backdrop hidden" id="lanModal" role="dialog" aria-modal="true" aria-labelledby="lanTitle">
+      <div class="modal-card lan-card">
+        <p class="eyebrow">Local Wi-Fi Bridge</p>
+        <h2 id="lanTitle">Scan With Your Phone Camera</h2>
+        <p class="modal-copy">
+          Keep your phone on the same Wi-Fi network. Your phone streams 30fps frames locally to this PC only
+          (no internet upload of video frames) into <code>@smartspectra/node-sdk</code>.
+        </p>
+        <div class="qr-box">
+          <img id="lanQrImg" alt="QR code to open phone camera bridge" />
+        </div>
+        <p class="lan-url" id="lanUrlText">Starting local HTTPS bridge...</p>
+        <p class="lan-status" id="lanStatusText">Waiting for phone connection...</p>
+        <div class="cta-row modal-ctas">
+          <button type="button" class="primary-btn" id="lanStartGameBtn">Start Game</button>
+          <button type="button" class="ghost-btn" id="lanStopBtn">Stop Bridge</button>
+        </div>
+        <p class="micro-note">
+          Because this uses a self-signed local certificate, tap Advanced and Proceed on your phone browser once to allow camera access.
+        </p>
+      </div>
+    </div>
+
+    <!-- Global Holiday Leaderboard Modal -->
+    <div class="modal-backdrop hidden" id="leaderboardModal" role="dialog" aria-modal="true" aria-labelledby="lbTitle">
+      <div class="modal-card lb-card">
+        <p class="eyebrow">North Pole Hall of Fame</p>
+        <h2 id="lbTitle">Holiday Leaderboard</h2>
+        <p class="lb-source-note" id="lbSourceNote">Loading scores...</p>
+        <div class="lb-list" id="lbList"></div>
+        <p class="micro-note">
+          Public scores store nickname, score, and gift tier only. Zero camera or biometric data is ever sent.
+        </p>
+        <div class="cta-row modal-ctas">
+          <button type="button" class="primary-btn" id="closeLeaderboardBtn">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Collectible Gift Shelf Modal -->
+    <div class="modal-backdrop hidden" id="shelfModal" role="dialog" aria-modal="true" aria-labelledby="shelfTitle">
+      <div class="modal-card shelf-card">
+        <p class="eyebrow">Your Christmas Collection</p>
+        <h2 id="shelfTitle">Gift Shelf</h2>
+        <p class="lb-source-note" id="shelfCountNote">0 / 7 Collected</p>
+        <div class="shelf-grid" id="shelfGrid"></div>
+        <p class="micro-note">
+          Virtual trophies are saved locally in this browser. Peek while Santa unpacks and breathe slowly when bells ring to unlock Legendary gifts.
+        </p>
+        <div class="cta-row modal-ctas">
+          <button type="button" class="primary-btn" id="closeShelfBtn">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>FakeAsleep Phone Camera Bridge</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: #08111f;
+        color: #fff7e9;
+        font-family: system-ui, -apple-system, sans-serif;
+        text-align: center;
+      }
+      .card {
+        width: min(100%, 400px);
+        background: #102037;
+        border: 1px solid rgba(245, 200, 91, 0.35);
+        border-radius: 18px;
+        padding: 18px;
+      }
+      h1 { margin: 0 0 6px; font-size: 20px; }
+      p { margin: 0 0 12px; font-size: 13px; color: #c7d6ea; line-height: 1.45; }
+      video {
+        width: 100%;
+        border-radius: 12px;
+        background: #050a12;
+        transform: scaleX(-1);
+        margin-bottom: 12px;
+      }
+      button {
+        width: 100%;
+        border: none;
+        border-radius: 12px;
+        padding: 13px;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .start { background: linear-gradient(135deg, #f6c959, #e09132); color: #1d1205; }
+      .stop { background: #c6363c; color: #fff; margin-top: 8px; display: none; }
+      .status { margin-top: 10px; font-size: 12px; color: #7ae2b8; }
+      canvas { display: none; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>FakeAsleep Phone Bridge</h1>
+      <p>
+        Streams your front camera over your <strong>local Wi-Fi only</strong> to FakeAsleep on your PC.
+        No video is recorded or saved to disk. Keep your face and upper shoulders softly lit.
+      </p>
+      <video id="preview" playsinline muted autoplay></video>
+      <button class="start" id="startBtn">Allow Camera &amp; Start Local Stream</button>
+      <button class="stop" id="stopBtn">Stop Camera</button>
+      <div class="status" id="status">Idle. Tap above to consent and connect.</div>
+      <canvas id="cap" width="320" height="240"></canvas>
+    </div>
+
+    <script>
+      const video = document.getElementById('preview');
+      const cap = document.getElementById('cap');
+      const capCtx = cap.getContext('2d', { willReadFrequently: true });
+      const startBtn = document.getElementById('startBtn');
+      const stopBtn = document.getElementById('stopBtn');
+      const statusEl = document.getElementById('status');
+
+      let ws = null;
+      let stream = null;
+      let timer = null;
+      let sentFrames = 0;
+      let lastFpsCheck = performance.now();
+
+      function stopAll() {
+        if (timer) { clearInterval(timer); timer = null; }
+        if (ws) { try { ws.close(); } catch {} ws = null; }
+        if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+        video.srcObject = null;
+        startBtn.style.display = 'block';
+        stopBtn.style.display = 'none';
+        statusEl.textContent = 'Camera stopped.';
+      }
+
+      stopBtn.addEventListener('click', stopAll);
+
+      startBtn.addEventListener('click', async () => {
+        try {
+          statusEl.textContent = 'Requesting camera permission...';
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, min: 24 } },
+            audio: false,
+          });
+          video.srcObject = stream;
+
+          const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+          ws = new WebSocket(`${proto}//${location.host}/ws`);
+          ws.binaryType = 'arraybuffer';
+
+          ws.onopen = () => {
+            startBtn.style.display = 'none';
+            stopBtn.style.display = 'block';
+            statusEl.textContent = 'Connected locally! Streaming frames...';
+
+            const w = cap.width;
+            const h = cap.height;
+            const packet = new Uint8Array(12 + w * h * 4);
+            const dv = new DataView(packet.buffer);
+            dv.setUint16(0, w, true);
+            dv.setUint16(2, h, true);
+
+            // Target ~28 fps with aspect-ratio-preserving center crop (prevents portrait squashing)
+            timer = setInterval(() => {
+              if (!ws || ws.readyState !== WebSocket.OPEN || video.readyState < 2) return;
+              if (ws.bufferedAmount > 1024 * 1024) return;
+              const vw = video.videoWidth;
+              const vh = video.videoHeight;
+              if (vw <= 0 || vh <= 0) return;
+
+              const targetAspect = w / h;
+              const srcAspect = vw / vh;
+              let sx = 0;
+              let sy = 0;
+              let sw = vw;
+              let sh = vh;
+              if (srcAspect > targetAspect) {
+                sw = Math.round(vh * targetAspect);
+                sx = Math.round((vw - sw) / 2);
+              } else if (srcAspect < targetAspect) {
+                sh = Math.round(vw / targetAspect);
+                sy = Math.round((vh - sh) / 2);
+              }
+
+              capCtx.drawImage(video, sx, sy, sw, sh, 0, 0, w, h);
+              const img = capCtx.getImageData(0, 0, w, h);
+              dv.setFloat64(4, performance.now() * 1000, true);
+              packet.set(img.data, 12);
+              ws.send(packet.buffer);
+              sentFrames += 1;
+
+              const now = performance.now();
+              if (now - lastFpsCheck >= 1000) {
+                statusEl.textContent = `LIVE local stream (${sentFrames} fps, ${w}x${h})`;
+                sentFrames = 0;
+                lastFpsCheck = now;
+              }
+            }, 34);
+          };
+
+          ws.onclose = () => {
+            if (stream) stopAll();
+          };
+          ws.onerror = () => {
+            statusEl.textContent = 'Connection error. Check Wi-Fi and certificate trust.';
+          };
+        } catch (err) {
+          statusEl.textContent = 'Could not start camera: ' + (err && err.message ? err.message : String(err));
+          stopAll();
+        }
+      });
+    </script>
+  </body>
+</html>
